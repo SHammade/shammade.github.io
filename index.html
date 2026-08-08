@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>BreezeGrid Planer</title>
+<meta name="theme-color" content="#1b2b23">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <strong>BreezeGrid Planer</strong>
+      <span class="brand-sub">Festival-Campingplatz, lokal &amp; offline</span>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <label class="project-select">
+      Projekt
+      <select id="projectSelect"></select>
+    </label>
+    <button id="btnNewProject" class="btn btn-ghost" title="Neues Projekt anlegen">Neu</button>
+    <button id="btnRenameProject" class="btn btn-ghost" title="Projekt umbenennen">Umbenennen</button>
+    <button id="btnDeleteProject" class="btn btn-ghost btn-danger" title="Projekt loeschen">Loeschen</button>
+  </div>
+</header>
+
+<div class="app-shell">
+
+  <!-- ============ LINKE SEITENLEISTE: EINSTELLUNGEN + PARZELLEN ============ -->
+  <aside class="panel panel-left">
+
+    <section class="card">
+      <h2>Grid-Einstellungen</h2>
+      <div class="field-row">
+        <label>Variantenname
+          <input type="text" id="settingVariant" value="Bora">
+        </label>
+      </div>
+      <div class="field-row two-col">
+        <label>Breite (m)
+          <input type="number" id="settingWidth" min="1" step="1" value="20">
+        </label>
+        <label>Hoehe (m)
+          <input type="number" id="settingHeight" min="1" step="1" value="20">
+        </label>
+      </div>
+      <div class="field-row two-col">
+        <label>Parzellengroesse (m)
+          <input type="number" id="settingParcelSize" min="0.5" step="0.5" value="10">
+        </label>
+        <label>Snap-Raster (m)
+          <input type="number" id="settingResolution" min="0.1" step="0.1" value="0.5">
+        </label>
+      </div>
+      <div class="field-row">
+        <label>Zufalls-Seed (Reproduzierbarkeit)
+          <input type="number" id="settingSeed" min="0" step="1" value="1">
+        </label>
+      </div>
+      <button id="btnApplyGrid" class="btn btn-primary btn-block">Grid anwenden</button>
+    </section>
+
+    <section class="card">
+      <h2>Parzellen-Editor</h2>
+      <p class="hint">Klicke Zellen im Plan an, um sie zu markieren.</p>
+      <div class="mode-toggle" id="parcelModeToggle">
+        <button class="mode-btn active" data-mode="own">Eigene Parzelle</button>
+        <button class="mode-btn" data-mode="blocked">Gesperrt</button>
+        <button class="mode-btn" data-mode="clear">Zuruecksetzen</button>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><i class="swatch swatch-own"></i>Eigene Parzelle</span>
+        <span class="legend-item"><i class="swatch swatch-blocked"></i>Gesperrt / fremd</span>
+        <span class="legend-item"><i class="swatch swatch-free"></i>Nicht zugeordnet</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Wege / Zufahrten</h2>
+      <div id="walkwayList" class="list-compact"></div>
+      <button id="btnAddWalkway" class="btn btn-secondary btn-block">+ Weg hinzufuegen</button>
+    </section>
+
+  </aside>
+
+  <!-- ============ MITTE: PLAN ============ -->
+  <main class="panel panel-center">
+    <div class="canvas-toolbar">
+      <div class="toolbar-group">
+        <button id="btnAutoPlace" class="btn btn-primary">Auto-Platzierung</button>
+        <button id="btnValidate" class="btn btn-secondary">Regeln pruefen</button>
+        <button id="btnRotateSelected" class="btn btn-ghost" title="Ausgewaehltes Element drehen">Drehen (R)</button>
+        <button id="btnDeleteSelected" class="btn btn-ghost btn-danger" title="Ausgewaehltes Element loeschen">Loeschen (Entf)</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btnZoomOut" class="btn btn-ghost" title="Verkleinern">-</button>
+        <span id="zoomLabel" class="zoom-label">100%</span>
+        <button id="btnZoomIn" class="btn btn-ghost" title="Vergroessern">+</button>
+        <button id="btnZoomFit" class="btn btn-ghost" title="Einpassen">Einpassen</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <svg id="planSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <div class="selected-bar" id="selectedBar" hidden>
+      <span id="selectedLabel"></span>
+      <label>X <input type="number" id="selX" step="0.1"></label>
+      <label>Y <input type="number" id="selY" step="0.1"></label>
+      <label>B <input type="number" id="selW" step="0.1"></label>
+      <label>L <input type="number" id="selL" step="0.1"></label>
+    </div>
+  </main>
+
+  <!-- ============ RECHTE SEITENLEISTE: ELEMENTE ============ -->
+  <aside class="panel panel-right">
+
+    <section class="card">
+      <h2>Element hinzufuegen</h2>
+      <div class="field-row two-col">
+        <label>Name
+          <input type="text" id="newElName" placeholder="z.B. Anna">
+        </label>
+        <label>Kategorie
+          <select id="newElCategory">
+            <option value="Tent">Zelt</option>
+            <option value="Camper">Camper</option>
+            <option value="Car">Auto</option>
+            <option value="Lounge">Pavillon</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row two-col">
+        <label>Breite (m)
+          <input type="number" id="newElWidth" step="0.1" value="2.0">
+        </label>
+        <label>Laenge (m)
+          <input type="number" id="newElLength" step="0.1" value="2.5">
+        </label>
+      </div>
+      <div class="field-row two-col">
+        <label>Abstand/Clearance (m)
+          <input type="number" id="newElClearance" step="0.1" value="0.5">
+        </label>
+        <label>Prioritaet
+          <input type="number" id="newElPriority" step="1" value="5">
+        </label>
+      </div>
+      <div class="field-row two-col">
+        <label>Gruppe (Nr.)
+          <input type="number" id="newElGroup" step="1" value="0">
+        </label>
+        <label>Besitzer
+          <input type="text" id="newElOwner" placeholder="optional">
+        </label>
+      </div>
+      <button id="btnAddElement" class="btn btn-primary btn-block">Element anlegen</button>
+    </section>
+
+    <section class="card card-grow">
+      <h2>Elementliste</h2>
+      <div id="elementList" class="element-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Statistik</h2>
+      <div id="statsBox" class="stats-box"></div>
+    </section>
+
+  </aside>
+
+</div>
+
+<!-- ============ UNTERER BEREICH: BERICHT / IMPORT-EXPORT ============ -->
+<footer class="bottom-drawer" id="bottomDrawer">
+  <div class="drawer-tabs">
+    <button class="drawer-tab active" data-tab="report">Bericht</button>
+    <button class="drawer-tab" data-tab="io">Import / Export</button>
+    <button class="drawer-tab" data-tab="log">Warnungen</button>
+    <button class="drawer-toggle" id="btnToggleDrawer" title="Bereich ein/ausblenden">^</button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="drawer-pane active" data-pane="report">
+      <div id="reportBox" class="report-box"></div>
+    </div>
+
+    <div class="drawer-pane" data-pane="io">
+      <div class="io-grid">
+        <div class="io-col">
+          <h3>Export</h3>
+          <button id="btnExportJson" class="btn btn-secondary btn-block">JSON exportieren (BreezeGrid Schema)</button>
+          <button id="btnExportCsv" class="btn btn-secondary btn-block">CSV exportieren (parcels + elements)</button>
+          <button id="btnExportSvg" class="btn btn-secondary btn-block">Plan als SVG exportieren</button>
+          <button id="btnExportPng" class="btn btn-secondary btn-block">Plan als PNG exportieren</button>
+        </div>
+        <div class="io-col">
+          <h3>Import</h3>
+          <label class="btn btn-secondary btn-block file-btn">
+            JSON-Datei laden
+            <input type="file" id="importJsonFile" accept=".json" hidden>
+          </label>
+          <textarea id="importJsonText" placeholder="...oder JSON hier einfuegen und auf 'Einfuegen anwenden' klicken" rows="4"></textarea>
+          <button id="btnApplyImportText" class="btn btn-secondary btn-block">Einfuegen anwenden</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-pane" data-pane="log">
+      <div id="warningBox" class="warning-box"></div>
+    </div>
+  </div>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
